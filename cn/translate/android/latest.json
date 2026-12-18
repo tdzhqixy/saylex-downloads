@@ -1,0 +1,18 @@
+{
+  "app": "随语翻译",
+  "packageId": "site.saylex.translate",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "minAndroidVersion": "8.0",
+  "releasedAt": "2026-12-18T06:50:28.711Z",
+  "url": "https://dl.saylex.site/translate/android/suiyu-latest.apk?v=1.0.0",
+  "latestUrl": "https://dl.saylex.site/translate/android/suiyu-latest.apk",
+  "sizeBytes": 1419434,
+  "sha256": "507a1e55a403e187581d430281afdc1f4ebaeef0ad893cd5bf8cf58c126eb10d",
+  "cn": {
+    "url": "https://dl.saylex.site/translate/android/suiyu-latest.apk?v=1.0.0",
+    "latestUrl": "https://dl.saylex.site/translate/android/suiyu-latest.apk",
+    "sizeBytes": 1419434,
+    "sha256": "507a1e55a403e187581d430281afdc1f4ebaeef0ad893cd5bf8cf58c126eb10d"
+  }
+}

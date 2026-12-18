@@ -1,0 +1,82 @@
+name: Publish GitHub Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to create or overwrite (e.g. v1.0.0)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Resolve and validate release tag
+        id: tag
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ github.event.inputs.tag }}"
+          else
+            TAG="${{ github.ref_name }}"
+          fi
+          if [[ ! "$TAG" =~ ^v[0-9A-Za-z._-]+$ ]]; then
+            echo "Invalid release tag: $TAG (must match ^v[0-9A-Za-z._-]+$)" >&2
+            exit 1
+          fi
+          echo "value=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Prepare release assets and notes
+        env:
+          RELEASE_TAG: ${{ steps.tag.outputs.value }}
+          OUT_DIR: /tmp/saylex-release-assets
+        run: node .github/scripts/prepare-release.mjs
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ steps.tag.outputs.value }}
+          OUT_DIR: /tmp/saylex-release-assets
+        shell: bash
+        run: |
+          TITLE=$(cat "$OUT_DIR/title.txt")
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            for asset in $(gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name'); do
+              if [ ! -f "$OUT_DIR/$asset" ]; then
+                gh release delete-asset "$RELEASE_TAG" "$asset" --yes
+              fi
+            done
+            gh release upload "$RELEASE_TAG" "$OUT_DIR"/*.apk --clobber
+            gh release edit "$RELEASE_TAG" --title "$TITLE" --notes-file "$OUT_DIR/release-notes.md" --latest
+          else
+            gh release create "$RELEASE_TAG" "$OUT_DIR"/*.apk \
+              --target "${{ github.sha }}" \
+              --title "$TITLE" \
+              --notes-file "$OUT_DIR/release-notes.md" \
+              --latest
+          fi
+
+      - name: Sync repository and release to Gitee (optional)
+        env:
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+          GITEE_OWNER: ${{ vars.GITEE_OWNER }}
+          GITEE_REPO: ${{ vars.GITEE_REPO }}
+          RELEASE_TAG: ${{ steps.tag.outputs.value }}
+          OUT_DIR: /tmp/saylex-release-assets
+        run: node .github/scripts/sync-gitee-release.mjs
